@@ -1,6 +1,6 @@
 # Qianji SDK（本地研究）
 
-本项目从钱迹 v4.5.5 的反编译研究材料中筛选、核验并规范化少量数据语义，提供可作为 Gradle 依赖的 Java 核心库和 Android AAR。它不是钱迹官方 SDK，不包含原 App 的界面、服务、网络客户端、登录状态、存储凭据或资源文件。
+本项目从钱迹 v4.5.5 的反编译研究材料中筛选、核验并规范化少量数据语义，提供可作为 Gradle 依赖的 Kotlin/JVM 核心库和 Kotlin 实现的 Android AAR，保留公开的 Java 调用方式。它不是钱迹官方 SDK，不包含原 App 的界面、服务、网络客户端、登录状态、存储凭据或资源文件。
 
 > **仅供学习、互操作与本地研究。** 上游应用、反编译材料和第三方依赖的使用仍受各自许可与适用法律约束。不得将本研究产物用于未授权访问、冒充发送方、绕过付费功能或分发受限内容。
 
@@ -8,7 +8,7 @@
 
 - `base-re/out_java/sources` 提供 jadx Java，适合阅读字段和业务逻辑，但抽样发现部分方法以 `Method not decompiled` 占位，不能将其视作完整可执行实现。
 - `qianji-reborn/app/libs` 中的 dex-to-jar 保存了更完整的业务字节码，适合用来交叉确认字段、类型、时间单位和查询语义；其 jar 也混有 UI、资源、第三方及大量混淆业务代码，不适合整体打包。
-- SDK 因而采用：用 jadx 源码理解、用原始 jar 字节码核对，在 `com.qianji.sdk` 下独立重建所需 DTO、纯 Java 规则和 Android 适配。不复制整套原始类、不复用原包名 Parcelable，也不搬入原应用的全局单例或 DAO 闭包。
+- SDK 因而采用：用 jadx 源码理解、用原始 jar 字节码核对，在 `com.qianji.sdk` 下独立重建所需 DTO、纯 Kotlin/JVM 规则和 Android 适配。不复制整套原始类、不复用原包名 Parcelable，也不搬入原应用的全局单例或 DAO 闭包。生产源码分别位于 `src/main/kotlin/` 与 `android-library/src/main/kotlin/`；Java 测试和 consumer smoke 用于验证 Java 互操作。
 
 本次只读侦察的依据：
 
@@ -17,20 +17,22 @@
 - 对 Book/Category/Bill/Budget 整类及 DAO 的静态保守引用闭包约为 17,569 类，涉及 MMKV、UI 和网络；它不是运行时必加载数量，但足以说明整类搬入会破坏小型 SDK 的依赖边界。
 - 四表字段参考原 `BookDao.java:53`、`CategoryDao.java:46`、`BillDao.java:85`、`BudgetDao.java:43`。原 `DaoMaster` 字节码 schema 为 128；reader 以所需表和列判断兼容性，原样报告实际文件版本。
 
-`tools/inventory_inputs.py` 可在持有相应本地研究材料时重新生成源文件数量、jar SHA-256 和类别清单，输出在 `build/verification/input-inventory.json`。上述路径均相对于原研究工作区，相关反编译材料不随此独立仓库上传，也不是 SDK 编译或测试的依赖。各 API 的 Javadoc 还记录了具体方法来源及语义差异。
+`tools/inventory_inputs.py` 可在持有相应本地研究材料时重新生成源文件数量、jar SHA-256 和类别清单，输出在 `build/verification/input-inventory.json`。上述路径均相对于原研究工作区，相关反编译材料不随此独立仓库上传，也不是 SDK 编译或测试的依赖。各 API 的 KDoc 保留了具体方法来源及语义差异，sources JAR 继续发布；迁移后不再发布空的 `javadocJar`，尚未引入 Dokka。
 
 ## 模块与构建产物
 
 | 模块 | 用途 | Maven 坐标 |
 |---|---|---|
-| 根 `java-library` | 不依赖 Android 的 DTO、金额/时间/预算规则、自动记账数据协议 | `com.qianji.sdk:qianji-sdk-core:20261129` |
-| `:sdk` (`android-library/`) | Android Intent 适配、调用者显式提供数据库副本的只读 reader | `com.qianji.sdk:qianji-sdk-android:20261129` |
+| 根 `java-library` | 不依赖 Android 的 Kotlin/JVM DTO、金额/时间/预算规则、自动记账数据协议 | `com.qianji.sdk:qianji-sdk-core:20261129233546` |
+| `:sdk` (`android-library/`) | Kotlin Android Intent 适配、调用者显式提供数据库副本的只读 reader | `com.qianji.sdk:qianji-sdk-android:20261129233546` |
 
-Android library 的 namespace 为 `com.qianji.sdk.android`，`minSdk=26`，Java 17；library 本身不声明 targetSdk。随附 consumer smoke app 对齐 `qianji-lite`：`minSdk=26`、`targetSdk=35`、`compileSdk=36`、Java 17。SDK 不要求任何权限，也不自动注册 Activity、Service、Receiver 或 Provider。
+核心库有 24 个 Kotlin 生产源文件，Android 适配有 3 个 Kotlin 生产源文件。公开的 Java `getX()`、`builder()`、静态常量与静态方法调用方式保留；下文继续使用 Java 示例，`src/test/java/` 和 `tools/consumer-smoke/app/src/main/java/` 保持 Java，作为互操作验证。
+
+Android library 的 namespace 为 `com.qianji.sdk.android`，`minSdk=26`，Java/Kotlin JVM 目标仍为 17；library 本身不声明 targetSdk。随附 consumer smoke app 对齐 `qianji-lite`：`minSdk=26`、`targetSdk=35`、`compileSdk=36`、Java 17。SDK 不要求任何权限，也不自动注册 Activity、Service、Receiver 或 Provider。
 
 本地构建与 Maven 仓库输出位置：
 
-- 核心 JAR：`build/libs/qianji-sdk-20261129.jar`
+- 核心 JAR：`build/libs/qianji-sdk-20261129233546.jar`
 - Android AAR：`android-library/build/outputs/aar/sdk-release.aar`
 - Maven 仓库：`build/repo/`
 
@@ -47,7 +49,7 @@ gradle --offline --no-daemon -p . check jar :sdk:assembleRelease publishCorePubl
 gradle --offline --no-daemon -p tools/consumer-smoke :app:assembleDebug
 ```
 
-Gradle AGP 插件和 Android SDK 必须已安装/缓存；离线构建不会下载缺失构件。首次配置新环境时，先去掉 `--offline` 联网执行上述 Gradle 命令，补齐依赖后再使用离线脚本。本次使用 Gradle 9.7.1、AGP 9.2.1、JDK 21，产出 Java 17 字节码；Android SDK 为 API 36 / Build Tools 36.0.0。Consumer 样例位于 `tools/consumer-smoke/`，通过本地 Maven 仓库使用 `com.qianji.sdk:qianji-sdk-android:20261129`，验证发布后的 AAR/POM 依赖链。`SdkSelfTest` 通过根 `check` 的 `verifyCore` 执行，标准 `test` 任务不运行；Android smoke app 的 `SmokeChecks` 使用私有缓存目录里的合成 SQLite 文件，并检查 Intent Parcel 往返、解析及宿主分发语义。
+Gradle 插件、Kotlin stdlib 和 Android SDK 必须已安装/缓存；离线构建不会下载缺失构件。首次配置新环境时，先去掉 `--offline` 联网执行上述 Gradle 命令，补齐依赖后再使用离线脚本。当前构建配置使用 Gradle 9.7.1、Kotlin Gradle Plugin（KGP）2.2.10、AGP 9.2.1、JDK 21，产出 JVM 17 字节码；Android SDK 为 API 36 / Build Tools 36.0.0。核心模块应用 `org.jetbrains.kotlin.jvm`；Android 模块使用 AGP 9.2.1 built-in Kotlin，根项目以 `id("com.android.library") apply false` 统一解析 AGP，已移除 `android.builtInKotlin=false`。Consumer 样例位于 `tools/consumer-smoke/`，通过本地 Maven 仓库使用 `com.qianji.sdk:qianji-sdk-android:20261129233546`，用于验证发布后的 AAR/POM 依赖链。`SdkSelfTest` 通过根 `check` 的 `verifyCore` 执行，标准 `test` 任务不运行；Android smoke app 的 `SmokeChecks` 使用私有缓存目录里的合成 SQLite 文件，并检查 Intent Parcel 往返、解析及宿主分发语义。
 
 ## 集成
 
@@ -67,12 +69,12 @@ dependencyResolutionManagement {
 
 ```kotlin
 dependencies {
-    implementation("com.qianji.sdk:qianji-sdk-core:20261129")
-    implementation("com.qianji.sdk:qianji-sdk-android:20261129")
+    implementation("com.qianji.sdk:qianji-sdk-core:20261129233546")
+    implementation("com.qianji.sdk:qianji-sdk-android:20261129233546")
 }
 ```
 
-Android AAR 的 POM 和 Gradle module metadata 只传递核心库依赖；一般只需声明 Android 坐标。AAR 本身只包含 Android 适配类；手工用 `files("sdk-release.aar")` 引入时，还必须单独引入核心 JAR，因为文件依赖不会读取 POM。也可以通过 Gradle project dependency 直接引用 `:sdk`。集成到真实项目时，仓库相对路径需按项目布局调整。
+Kotlin 版新增 Kotlin stdlib 运行时依赖；通过 Maven 坐标集成时，POM 和 Gradle module metadata 会传递核心库及 stdlib 依赖，一般只需声明 Android 坐标。AAR 本身只包含 Android 适配类，不内嵌核心 JAR 或 stdlib；手工用 `files("sdk-release.aar")` 引入时，还必须单独引入核心 JAR 和所需 Kotlin stdlib 运行时，因为文件依赖不会读取 POM。手工使用核心 JAR 时同样需要将 stdlib 加入 classpath。也可以通过 Gradle project dependency 直接引用 `:sdk`。集成到真实项目时，仓库相对路径需按项目布局调整。
 
 ### 最小调用
 
@@ -150,12 +152,12 @@ try (QianjiDatabaseReader reader = QianjiDatabaseReader.openReadOnly(
 - `BillTypes`：核实过的旧类型常量与有限分类谓词；不为未知类型猜测语义。
 - `Money`、`CurrencyValues`、`BillAmounts`：十进制运算和显式币种值适配，不隐式乘 100。
 - `BudgetPeriod`、`TimeRange`、`EpochTime`：月份/年份周期、秒级时间范围和毫秒转换。月起始日只接受 1–28；原始日期范围编码未确认时不解析。
-- `DataExample`：最小纯 Java 用法示例。
+- `DataExample`：Kotlin 实现的最小 JVM 用法示例，保留 Java 可调用的静态 `main`。
 
 ### 自动记账协议：`com.qianji.sdk.autorecord`
 
 - `AutoRecordBill`、`AutoRecordNode`：不可变传输 DTO；不包含账本、分类或资产的已解析 ID。
-- `AutoRecordParser`、`AutoRecordParseResult`：纯 Java 通知解析 `parse`，以及调用者提供的详情文本 `parseLines` / 节点快照 `parseNodes` 和候选补全 `enrich`；要求宿主显式提供事件时间，不采集屏幕、读取截图或访问存储。
+- `AutoRecordParser`、`AutoRecordParseResult`：纯 JVM 通知解析 `parse`，以及调用者提供的详情文本 `parseLines` / 节点快照 `parseNodes` 和候选补全 `enrich`；要求宿主显式提供事件时间，不采集屏幕、读取截图或访问存储。
 - `AutoRecordDeduplicator`：按来源和明确订单号，或候选稳定字段的 SHA-256 指纹抑制重复采集；有容量、固定保留期和可注入时钟，仅在当前进程内生效。
 - `AutoRecordRequest`、`AutoRecordResult`、`AutoRecordHost`、`AutoRecordDispatcher`：宿主回调和进程内请求去重。请求 ID 只提供幂等关联，不认证发送方；`SAVED` 只能在宿主事务提交后返回，异常或不确定结果使用 `UNKNOWN_OUTCOME`。
 - `AutoRecordProtocol`：`encode` / `decode` 以及带 `requestId` 的 `encodeRequest` / `decodeRequest`，使用带版本号的 primitive-extra 格式。金额和手续费是 decimal String；时间戳明确为 `timestampMillis`；树节点用七个并列 `String[]` / `int[]` 字段传输。
@@ -281,6 +283,8 @@ AutoRecordReceiver.ReceiveResult received = AutoRecordReceiver.receive(intent,
 ## 已知限制与安全边界
 
 - 这是经过筛选的研究实现，不是原 App 的完整业务层，也不承诺与所有钱迹版本、数据库变体或 Parcelable 实现兼容。
+- Kotlin 迁移保留公开 Java `getX()`、`builder()`、静态常量和静态方法调用方式，不承诺与旧 Java 版字节码逐项相同；产物会新增 `Companion`、Kotlin metadata 及编译器生成的 synthetic 等成员。
+- `Money.add/subtract` 在 Java 显式传入 null varargs 数组时，异常消息与旧版存在差异；`amount` 与 `others` 数组同时为 null 时，判空先后次序也有差异。合法 varargs 调用的 ABI 不变。
 - Reader 不会自动定位或打开钱迹的私有数据，不执行 SQL 写操作；但只读打开不是对恶意 SQLite 文件或文件系统的沙箱。调用者负责副本来源与一致性。
 - Reader 不验证 caller、用户、账本成员或权限；`Scope` 只限制查询结果。Book owner/member 字段仅按精确字符串比较，不代表授权判定。
 - Reader 无分页、完整性扫描、JSON 解码、统计/汇总、成员列表语义或自动账本合成。`readBudgets` 仅映射预算表持久化列，`used` 等汇总值保持默认零，直接调用其 `getLeft()` 不代表实际剩余预算。缺少列/表、类型约束异常和其它 schema 差异会导致打开失败。
@@ -293,11 +297,27 @@ AutoRecordReceiver.ReceiveResult received = AutoRecordReceiver.receive(intent,
 
 `tools/verify-build.bat` 依次运行核心 JVM 检查、JAR/AAR 打包与本地 Maven 发布，再运行独立 Android consumer 构建。Smoke app 的运行检查只对自行创建的合成数据库执行，并检查只读查询前后 fixture 主文件 SHA-256 一致、Intent 的 Android Parcel 往返及非法输入拒绝。若未运行模拟器，则只证明 consumer 能编译，不代表 Android runtime 行为已验证。
 
-本轮（20261129）验证结果：`verifyCore` 输出 `PASS: 233 core checks, 155 auto-record checks`；根 `check`、JAR/AAR 打包、`:sdk:lintRelease` 与两个本地 Maven publication 全部成功。Android lint 为 0 错误、1 条提示（可用 compileSdk 37，本项目保持 API 36）。Javadoc 生成成功，输出 100 条注释缺失类警告；Gradle/AGP 另有弃用提示，升级前需处理。
+本轮 Kotlin 迁移（版本 `20261129233546`）已完成验证：24 个 core 和 3 个 Android 生产源文件均为 Kotlin，对应生产 Java 已移除；原有 Java 测试、Java consumer 和 Manifest 保持不变。`verifyCore` 输出 `PASS: 233 core checks, 155 auto-record checks`；旧版预编译 Java 测试在不重新编译的情况下直接链接新版 Kotlin JAR，也通过相同检查，`DataExample` 输出与旧版一致。
 
-独立 consumer 仅声明 `com.qianji.sdk:qianji-sdk-android:20261129`，实际解析依赖链为该 AAR → `qianji-sdk-core:20261129`，`assembleDebug` 成功。在 `farm_api36` 实际安装并运行后，日志及界面均输出 `PASS: 107 Android checks (Intent parcel + receiver + broadcast + parser + read-only SQLite)`。检查包含：账单/请求 Intent Parcel 往返与非法类型拒绝；未信任时零 action/extras 读取；宿主异常、重复与回调语义；非导出接收器的真实定向广播；详情解析与固定 TTL 去重；合成 SQLite 只读查询前后 SHA-256 一致。
+根 `check`、JAR、Android release AAR、`:sdk:lintRelease` 及两个本地 Maven publication 全部成功。Android lint 为 0 错误、1 条 compileSdk 更新提示；Gradle 仍有弃用提示。独立 Java consumer 的 `assembleDebug` 成功，实际依赖链为 `qianji-sdk-android:20261129233546` → `qianji-sdk-core:20261129233546` 与 `kotlin-stdlib:2.2.10`。新版 APK 在 API 36 模拟器运行输出 `PASS: 107 Android checks (Intent parcel + receiver + broadcast + parser + read-only SQLite)`，PASS 日志和界面截图已保留。
 
-最终核心 JAR 为 58,799 bytes（33 个 class 条目），Android AAR 为 13,588 bytes（6 个 class 条目，均含内部类）。本地 Maven 产物与构建输出逐字节一致；归档中仅有 `com.qianji.sdk` 类，无 keystore、凭据或数据库文件条目。POM 与 Gradle module metadata 均保留核心 JAR 的传递依赖。本轮验证证据保留在原本地工作区的 `build/verification/integration-20261129-212437/`，该目录与构建产物均被 Git 忽略，不随独立源码仓库上传：
+使用 `javap` 对发布后的 JAR/AAR 与旧 Java 产物进行结构化对照：35 个原公开类、388 个原公开成员的 JVM 描述符、静态/实例标志、常量及 varargs 等检查通过，未发现缺失或不兼容项。该检查不要求 Kotlin 新增的 Companion、metadata、synthetic 成员或原 final 类上新增的方法 final 标志与旧版相同；已知 null varargs 行为差异见上文。
+
+本轮证据保留在本地 `build/verification/kotlin-20261129233546/`，被 Git 忽略，不随源码仓库上传：
+
+- `sdk-build.log`：核心检查、JAR/AAR、lint 与本地 Maven 发布。
+- `precompiled-java-tests.log`：旧 Java 测试字节码直接调用 Kotlin 产物的结果。
+- `consumer-build.log`：独立 Java consumer 构建及 stdlib 传递依赖。
+- `consumer-runtime.log`、`consumer-smoke-pass.png`：API 36 实际运行 PASS 日志与截图。
+- `jvm-abi-20261130003000/results/abi-report.json`：发布产物的 Java API 对照，旧测试另见上述独立日志。
+
+当前 Kotlin 改动保留在本地工作区，本轮未提交或推送。以下旧 Java 版结果仅作为历史基线。
+
+旧 Java 版（20261129）历史验证基线：`verifyCore` 输出 `PASS: 233 core checks, 155 auto-record checks`；根 `check`、JAR/AAR 打包、`:sdk:lintRelease` 与两个本地 Maven publication 全部成功。当时 Android lint 为 0 错误、1 条提示（可用 compileSdk 37，本项目保持 API 36）。旧 Java 版 Javadoc 生成成功，输出 100 条注释缺失类警告；当时 Gradle/AGP 另有弃用提示。
+
+旧 Java 版的独立 consumer 仅声明 `com.qianji.sdk:qianji-sdk-android:20261129`，当时实际解析依赖链为该 AAR → `qianji-sdk-core:20261129`，`assembleDebug` 成功。在 `farm_api36` 实际安装并运行后，日志及界面均输出 `PASS: 107 Android checks (Intent parcel + receiver + broadcast + parser + read-only SQLite)`。这些历史检查包含：账单/请求 Intent Parcel 往返与非法类型拒绝；未信任时零 action/extras 读取；宿主异常、重复与回调语义；非导出接收器的真实定向广播；详情解析与固定 TTL 去重；合成 SQLite 只读查询前后 SHA-256 一致。
+
+旧 Java 版的最终核心 JAR 为 58,799 bytes（33 个 class 条目），Android AAR 为 13,588 bytes（6 个 class 条目，均含内部类）；这些数值不代表本轮 Kotlin 产物。当时本地 Maven 产物与构建输出逐字节一致；归档中仅有 `com.qianji.sdk` 类，无 keystore、凭据或数据库文件条目。旧版 POM 与 Gradle module metadata 均保留核心 JAR 的传递依赖。该历史验证证据保留在原本地工作区的 `build/verification/integration-20261129-212437/`，该目录与构建产物均被 Git 忽略，不随独立源码仓库上传：
 
 - `sdk-build.log`：SDK 构建日志。
 - `consumer-build.log`：Consumer 构建及依赖链。
@@ -308,6 +328,6 @@ AutoRecordReceiver.ReceiveResult received = AutoRecordReceiver.receive(intent,
 
 独立克隆后，请按前文命令自行生成 JAR、AAR、本地 Maven 仓库并运行 consumer smoke。当前未发布到 Maven Central、GitHub Packages 或 GitHub Release；示例中的 Maven 坐标需要先在本地构建发布。
 
-本轮使用 ADB 与 MCP 截图完成验收，未启动网页操作台。尚未覆盖 API 26–35 的设备运行、跨应用认证传输或真实用户数据库；不据此承诺任意支付页面模板或旧 Parcelable 协议兼容。
+上述旧 Java 版验收使用 ADB 与 MCP 截图，未启动网页操作台。尚未覆盖 API 26–35 的设备运行、跨应用认证传输或真实用户数据库；不据此承诺任意支付页面模板或旧 Parcelable 协议兼容。
 
-AGP 9.2.1 当前需要 `android.builtInKotlin=false` 才能让 Java-only AAR 不发布多余的 Kotlin stdlib；该属性已标为弃用，并会在 AGP 10 移除。升级 AGP 前应按届时支持的配置替换此开关并重新核对发布元数据。
+本轮 Kotlin 迁移已采用 AGP 9.2.1 built-in Kotlin 并移除旧 Java-only 配置 `android.builtInKotlin=false`；stdlib 是当前实现的运行时依赖。后续升级 KGP/AGP 时，需重新核对 JVM 17 目标、Java 互操作与发布元数据。

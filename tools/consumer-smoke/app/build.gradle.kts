@@ -26,5 +26,5 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 dependencies {
-    implementation("com.qianji.sdk:qianji-sdk-android:20261129")
+    implementation("com.qianji.sdk:qianji-sdk-android:20261129233546")
 }

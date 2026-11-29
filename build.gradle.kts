@@ -2,17 +2,24 @@ import org.gradle.api.publish.maven.MavenPublication
 
 plugins {
     `java-library`
+    id("org.jetbrains.kotlin.jvm")
+    id("com.android.library") apply false
     `maven-publish`
 }
 
 group = "com.qianji.sdk"
-version = "20261129"
+version = "20261129233546"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
     withSourcesJar()
-    withJavadocJar()
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -48,7 +55,7 @@ publishing {
             artifactId = "qianji-sdk-core"
             pom {
                 name.set("Qianji SDK Core")
-                description.set("Independent Java data and automatic-recording APIs.")
+                description.set("Independent Kotlin/JVM data and automatic-recording APIs.")
             }
         }
     }
