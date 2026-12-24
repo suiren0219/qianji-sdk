@@ -4,6 +4,15 @@
 
 > **仅供学习、互操作与本地研究。** 上游应用、反编译材料和第三方依赖的使用仍受各自许可与适用法律约束。不得将本研究产物用于未授权访问、冒充发送方、绕过付费功能或分发受限内容。
 
+## 目录导航
+
+- [来源与选型](#来源与选型)
+- [仓库结构、模块与构建产物](#仓库结构模块与构建产物)
+- [集成与最小调用](#集成与最小调用)
+- [API 清单](#api-清单)
+- [已知限制与安全边界](#已知限制与安全边界)
+- [验证范围](#验证范围)
+
 ## 来源与选型
 
 - `base-re/out_java/sources` 提供 jadx Java，适合阅读字段和业务逻辑，但抽样发现部分方法以 `Method not decompiled` 占位，不能将其视作完整可执行实现。
@@ -19,7 +28,17 @@
 
 `tools/inventory_inputs.py` 可在持有相应本地研究材料时重新生成源文件数量、jar SHA-256 和类别清单，输出在 `build/verification/input-inventory.json`。上述路径均相对于原研究工作区，相关反编译材料不随此独立仓库上传，也不是 SDK 编译或测试的依赖。各 API 的 Javadoc 还记录了具体方法来源及语义差异。
 
-## 模块与构建产物
+## 仓库结构、模块与构建产物
+
+```text
+qianji-sdk/
+  src/                     根 java-library 核心库与无依赖自测（SdkSelfTest）
+  android-library/         Android AAR 模块（Gradle 子工程 :sdk）
+  tools/
+    verify-build.bat       一键验证脚本（支持通过 GRADLE_BIN 指定本机 Gradle 路径）
+    inventory_inputs.py    本地研究材料盘点脚本（独立构建不依赖）
+    consumer-smoke/        独立 Android consumer 烟雾测试工程
+```
 
 | 模块 | 用途 | Maven 坐标 |
 |---|---|---|
@@ -34,9 +53,10 @@ Android library 的 namespace 为 `com.qianji.sdk.android`，`minSdk=26`，Java 
 - Android AAR：`android-library/build/outputs/aar/sdk-release.aar`
 - Maven 仓库：`build/repo/`
 
-构建示例（本机 Gradle 9.7.1）：
+构建示例（本机 Gradle 9.7.1，未附带 Wrapper；脚本默认优先读取环境变量 `GRADLE_BIN`）：
 
 ```bat
+set GRADLE_BIN=C:\path\to\gradle-9.7.1\bin\gradle.bat
 tools\verify-build.bat
 ```
 
@@ -49,7 +69,7 @@ gradle --offline --no-daemon -p tools/consumer-smoke :app:assembleDebug
 
 Gradle AGP 插件和 Android SDK 必须已安装/缓存；离线构建不会下载缺失构件。首次配置新环境时，先去掉 `--offline` 联网执行上述 Gradle 命令，补齐依赖后再使用离线脚本。本次使用 Gradle 9.7.1、AGP 9.2.1、JDK 21，产出 Java 17 字节码；Android SDK 为 API 36 / Build Tools 36.0.0。Consumer 样例位于 `tools/consumer-smoke/`，通过本地 Maven 仓库使用 `com.qianji.sdk:qianji-sdk-android:20261129`，验证发布后的 AAR/POM 依赖链。`SdkSelfTest` 通过根 `check` 的 `verifyCore` 执行，标准 `test` 任务不运行；Android smoke app 的 `SmokeChecks` 使用私有缓存目录里的合成 SQLite 文件，并检查 Intent Parcel 往返、解析及宿主分发语义。
 
-## 集成
+## 集成与最小调用
 
 在 Android 项目的 `settings.gradle(.kts)` 配置 Google 与 Maven Central，并添加本地仓库：
 
